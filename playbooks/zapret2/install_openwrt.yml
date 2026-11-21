@@ -1,0 +1,37 @@
+---
+- name: "zapret2: install on OpenWrt"
+  hosts: openwrt
+  gather_facts: false
+
+  vars:
+    based: "{{ playbook_dir }}/temp/zapret2"
+    zapret_openwrt: true
+    zapret_install_openwrt_override:
+      local_temp: "{{ based }}"
+      local_src: "{{ based }}/src"
+
+  tasks:
+    - name: Prepare and install
+      block:
+        - name: Export variables
+          ansible.builtin.include_role:
+            name: zapret2
+            tasks_from: export_vars.yml
+
+        - name: Merge OpenWrt paths
+          ansible.builtin.set_fact:
+            zapret_install_openwrt: "{{ zapret_install_openwrt | combine(zapret_install_openwrt_override, recursive=True) }}"
+
+        - name: Install zapret2 on OpenWrt
+          ansible.builtin.include_role:
+            name: zapret2
+            tasks_from: install_openwrt.yml
+
+      always:
+        - name: Cleanup temporary files on control node
+          delegate_to: localhost
+          become: false
+          ansible.builtin.file:
+            path: "{{ based }}"
+            state: absent
+          ignore_errors: true

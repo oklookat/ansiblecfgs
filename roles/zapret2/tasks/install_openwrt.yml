@@ -1,0 +1,99 @@
+---
+# Install on OpenWrt (raw + scp style, same approach as xray role)
+
+- name: Prepare source on control node
+  ansible.builtin.include_tasks: download.yml
+
+- name: Update package lists
+  ansible.builtin.raw: opkg update || true
+
+- name: Install required packages
+  ansible.builtin.raw: |
+    opkg install \
+      kmod-nft-queue \
+      kmod-nfnetlink-queue \
+      libnetfilter-queue \
+      iptables-mod-nfqueue \
+      ipset \
+      curl \
+      ca-bundle \
+      lua \
+      luci-compat 2>/dev/null || true
+
+- name: Load kernel modules
+  ansible.builtin.raw: |
+    modprobe nfnetlink_queue 2>/dev/null || true
+    modprobe nft_queue 2>/dev/null || true
+
+- name: Stop existing service (if any)
+  ansible.builtin.raw: /etc/init.d/zapret2 stop 2>/dev/null || true
+
+- name: Ensure target directory exists
+  ansible.builtin.raw: "mkdir -p {{ zapret_install_openwrt.target_dir }}"
+
+- name: Clean previous installation (save flash space)
+  ansible.builtin.raw: |
+    rm -rf {{ zapret_install_openwrt.target_dir }}/*
+    rm -f /etc/init.d/zapret2
+
+- name: Copy full tree to OpenWrt device
+  delegate_to: localhost
+  become: false
+  ansible.builtin.shell: |
+    scp -r -o StrictHostKeyChecking=no -P {{ ansible_port | default(22) }} \
+      "{{ zapret_install_openwrt.local_src }}/." \
+      {{ ansible_user | default('root') }}@{{ ansible_host }}:{{ zapret_install_openwrt.target_dir }}/
+  args:
+    executable: /bin/bash
+
+- name: Fix permissions on device
+  ansible.builtin.raw: |
+    find {{ zapret_install_openwrt.target_dir }} -type d -exec chmod 755 {} +
+    find {{ zapret_install_openwrt.target_dir }} -type f -name "*.sh" -exec chmod 755 {} +
+    find {{ zapret_install_openwrt.target_dir }}/binaries -type f -exec chmod 755 {} + 2>/dev/null || true
+    chmod 755 {{ zapret_install_openwrt.target_dir }}/install_bin.sh
+    chmod 755 {{ zapret_install_openwrt.target_dir }}/init.d/openwrt/zapret2
+
+- name: Install correct binaries for architecture
+  ansible.builtin.raw: |
+    cd {{ zapret_install_openwrt.target_dir }}
+    ./install_bin.sh
+  register: zapret_bin_install
+  failed_when: zapret_bin_install.rc != 0
+
+- name: Deploy configuration
+  block:
+    - name: Render config on control node
+      delegate_to: localhost
+      become: false
+      ansible.builtin.template:
+        src: "{{ zapret_config_template }}"
+        dest: "{{ zapret_install_openwrt.local_temp }}/config"
+
+    - name: Copy config to device
+      delegate_to: localhost
+      become: false
+      ansible.builtin.shell: |
+        scp -o StrictHostKeyChecking=no -P {{ ansible_port | default(22) }} \
+          "{{ zapret_install_openwrt.local_temp }}/config" \
+          {{ ansible_user | default('root') }}@{{ ansible_host }}:{{ zapret_install_openwrt.target_dir }}/config
+
+- name: Install procd init script
+  ansible.builtin.raw: |
+    cp {{ zapret_install_openwrt.target_dir }}/init.d/openwrt/zapret2 {{ zapret_install_openwrt.init_script }}
+    chmod 755 {{ zapret_install_openwrt.init_script }}
+
+# - name: Enable service at boot
+#   ansible.builtin.raw: "{{ zapret_install_openwrt.init_script }} enable"
+
+# - name: Start service
+#   ansible.builtin.raw: "{{ zapret_install_openwrt.init_script }} start"
+
+# - name: Show service status
+#   ansible.builtin.raw: "{{ zapret_install_openwrt.init_script }} status || true"
+#   register: zapret_status
+#   changed_when: false
+
+# - name: Display status
+#   ansible.builtin.debug:
+#     msg: "{{ zapret_status.stdout_lines | default([]) }}"

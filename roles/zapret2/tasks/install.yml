@@ -1,0 +1,84 @@
+---
+# Install on regular Linux (systemd)
+
+- name: Assert required variables
+  ansible.builtin.assert:
+    that:
+      - zapret_dir is defined
+      - zapret_dir | length > 0
+    fail_msg: "zapret_dir must be set"
+
+- name: Install system packages
+  ansible.builtin.package:
+    name: "{{ zapret_packages }}"
+    state: present
+  when: ansible_os_family != "OpenWrt"
+
+- name: Create installation directory
+  ansible.builtin.file:
+    path: "{{ zapret_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download source on control node
+  ansible.builtin.include_tasks: download.yml
+
+- name: Synchronize zapret2 tree to target
+  ansible.builtin.synchronize:
+    src: "{{ zapret_src }}/"
+    dest: "{{ zapret_dir }}/"
+    delete: false
+    recursive: true
+    rsync_opts:
+      - "--exclude=.git"
+      - "--exclude=temp"
+  delegate_to: localhost
+
+- name: Fix ownership and permissions
+  ansible.builtin.file:
+    path: "{{ zapret_dir }}"
+    state: directory
+    owner: root
+    group: root
+    recurse: true
+    mode: "u=rwX,g=rX,o=rX"
+
+- name: Make scripts executable
+  ansible.builtin.shell: |
+    find {{ zapret_dir }} -type f \( -name "*.sh" -o -name "nfqws2" -o -name "ip2net" -o -name "mdig" \) -exec chmod 755 {} \;
+  changed_when: false
+
+- name: Install architecture-specific binaries
+  ansible.builtin.command:
+    cmd: ./install_bin.sh
+    chdir: "{{ zapret_dir }}"
+  register: zapret_install_bin
+  changed_when: "'already' not in zapret_install_bin.stdout | lower"
+  failed_when: zapret_install_bin.rc != 0
+
+- name: Deploy configuration
+  ansible.builtin.template:
+    src: "{{ zapret_config_template }}"
+    dest: "{{ zapret_config }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart zapret2
+
+- name: Deploy systemd unit
+  ansible.builtin.template:
+    src: systemd/zapret2.service.j2
+    dest: "{{ zapret_systemd_service }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart zapret2
+
+- name: Enable and start zapret2 service
+  ansible.builtin.systemd:
+    name: zapret2
+    enabled: "{{ zapret_systemd_enabled }}"
+    state: "{{ zapret_systemd_state }}"
+    daemon_reload: true

@@ -1,0 +1,54 @@
+---
+- name: Ensure local temporary directory exists
+  delegate_to: localhost
+  become: false
+  ansible.builtin.file:
+    path: "{{ zapret_install_openwrt.local_temp }}"
+    state: directory
+    mode: "0755"
+
+- name: Select release URL
+  ansible.builtin.set_fact:
+    zapret_download_url: "{{ zapret_release_url_openwrt if (zapret_openwrt | bool) else zapret_release_url }}"
+    zapret_tarball_name: "{{ 'zapret2-' + zapret_version + ('-openwrt-embedded.tar.gz' if (zapret_openwrt | bool) else '.tar.gz') }}"
+
+- name: Download zapret2 release (with binaries)
+  delegate_to: localhost
+  become: false
+  ansible.builtin.get_url:
+    url: "{{ zapret_download_url }}"
+    dest: "{{ zapret_install_openwrt.local_temp }}/{{ zapret_tarball_name }}"
+    mode: "0644"
+    force: "{{ zapret_force | bool }}"
+  register: zapret_download
+
+- name: Clean previous source tree
+  delegate_to: localhost
+  become: false
+  ansible.builtin.file:
+    path: "{{ zapret_install_openwrt.local_src }}"
+    state: absent
+  when: zapret_download.changed or (zapret_force | bool)
+
+- name: Create source directory
+  delegate_to: localhost
+  become: false
+  ansible.builtin.file:
+    path: "{{ zapret_install_openwrt.local_src }}"
+    state: directory
+    mode: "0755"
+
+- name: Unpack zapret2 release
+  delegate_to: localhost
+  become: false
+  ansible.builtin.unarchive:
+    src: "{{ zapret_install_openwrt.local_temp }}/{{ zapret_tarball_name }}"
+    dest: "{{ zapret_install_openwrt.local_src }}"
+    remote_src: false
+    extra_opts:
+      - --strip-components=1
+    creates: "{{ zapret_install_openwrt.local_src }}/install_easy.sh"
+
+- name: Set convenient source fact
+  ansible.builtin.set_fact:
+    zapret_src: "{{ zapret_install_openwrt.local_src }}"

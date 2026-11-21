@@ -1,0 +1,18 @@
+---
+# Deploy hostlist txt files to OpenWrt and reload nfqws2.
+#
+# Example inventory / extra-vars:
+#
+#   zapret_hostlist_files:
+#     - /home/me/lists/youtube.txt
+#     - /home/me/lists/discord.txt
+#     - /home/me/lists/exclude.txt
+#   zapret_hostlists_dir: "/opt/zapret2/ipset"
+#   zapret_hostlists_sync: true
+
+- name: Deploy zapret hostlists
+  hosts: openwrt
+  gather_facts: false
+  roles:
+    - role: xray_zapret2
+      tasks_from: deploy_hostlists.yml

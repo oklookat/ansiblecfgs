@@ -1,0 +1,11 @@
+---
+- name: "zapret2: install (regular Linux / systemd)"
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Install zapret2
+      ansible.builtin.include_role:
+        name: zapret2
+        tasks_from: install.yml

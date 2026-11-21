@@ -1,0 +1,62 @@
+---
+# Deploy combined init + default nfqws2.args on OpenWrt
+
+- name: Ensure local temp dir
+  delegate_to: localhost
+  become: false
+  ansible.builtin.file:
+    path: "./temp/xray_zapret2"
+    state: directory
+    mode: "0755"
+
+- name: Render combined init script
+  delegate_to: localhost
+  become: false
+  ansible.builtin.template:
+    src: openwrt/init.j2
+    dest: "./temp/xray_zapret2/xray"
+    mode: "0755"
+
+- name: Render nfqws2.args (native @file — no # comments allowed)
+  delegate_to: localhost
+  become: false
+  ansible.builtin.template:
+    src: "{{ xray_zapret2_nfqws2_args_template }}"
+    dest: "./temp/xray_zapret2/nfqws2.args"
+    mode: "0644"
+
+- name: Copy init script to device
+  delegate_to: localhost
+  become: false
+  ansible.builtin.shell: |
+    scp -o StrictHostKeyChecking=no -P {{ ansible_port | default(22) }} \
+      "./temp/xray_zapret2/xray" \
+      {{ ansible_user | default('root') }}@{{ ansible_host }}:{{ xray_zapret2_init_script }}
+
+- name: Ensure zapret dir exists on device
+  ansible.builtin.raw: "mkdir -p {{ xray_zapret2_zapret_dir }}"
+
+- name: Copy nfqws2.args to device
+  delegate_to: localhost
+  become: false
+  ansible.builtin.shell: |
+    scp -o StrictHostKeyChecking=no -P {{ ansible_port | default(22) }} \
+      "./temp/xray_zapret2/nfqws2.args" \
+      {{ ansible_user | default('root') }}@{{ ansible_host }}:{{ xray_zapret2_nfqws2_args }}
+
+- name: Make init executable and enable
+  ansible.builtin.raw: |
+    chmod 755 {{ xray_zapret2_init_script }}
+    {{ xray_zapret2_init_script }} enable
+
+- name: Restart combined service
+  ansible.builtin.raw: "{{ xray_zapret2_init_script }} restart"
+
+- name: Show status
+  ansible.builtin.raw: "{{ xray_zapret2_init_script }} status || true"
+  register: xray_zapret2_status
+  changed_when: false
+
+- name: Display status
+  ansible.builtin.debug:
+    msg: "{{ xray_zapret2_status.stdout_lines | default([]) }}"

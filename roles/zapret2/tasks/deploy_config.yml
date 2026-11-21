@@ -1,0 +1,31 @@
+---
+- name: Deploy configuration (regular Linux)
+  ansible.builtin.template:
+    src: "{{ zapret_config_template }}"
+    dest: "{{ zapret_config }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: not (zapret_openwrt | bool)
+  notify: restart zapret2
+
+- name: Deploy configuration (OpenWrt)
+  when: zapret_openwrt | bool
+  block:
+    - name: Render config locally
+      delegate_to: localhost
+      become: false
+      ansible.builtin.template:
+        src: "{{ zapret_config_template }}"
+        dest: "{{ zapret_install_openwrt.local_temp }}/config"
+
+    - name: Copy config to device
+      delegate_to: localhost
+      become: false
+      ansible.builtin.shell: |
+        scp -o StrictHostKeyChecking=no -P {{ ansible_port | default(22) }} \
+          "{{ zapret_install_openwrt.local_temp }}/config" \
+          {{ ansible_user | default('root') }}@{{ ansible_host }}:{{ zapret_install_openwrt.target_dir }}/config
+
+    - name: Restart service on OpenWrt
+      ansible.builtin.raw: /etc/init.d/zapret2 restart

@@ -1,0 +1,32 @@
+---
+# Deploy Xray config + nfqws2.args and restart combined service.
+#
+#   ansible-playbook -i inventories/prod playbooks/proxy/deploy_configs_xray_zapret2.yml --limit myrouter
+
+- name: Deploy xray + zapret2 configs
+  hosts: openwrt
+  gather_facts: false
+  tasks:
+    - name: "xray: export vars"
+      ansible.builtin.include_role:
+        name: xray
+        tasks_from: export_vars.yml
+
+    - name: "zapret2: export vars"
+      ansible.builtin.include_role:
+        name: zapret2
+        tasks_from: export_vars.yml
+
+    - name: Derive xray_zapret2 paths from upstream roles
+      ansible.builtin.set_fact:
+        xray_zapret2_xray_bin: "{{ xray_install_openwrt.bin | default('/usr/local/bin/xray') }}"
+        xray_zapret2_xray_config: "{{ xray_install_openwrt.config | default('/etc/xray/config.json') }}"
+        xray_zapret2_zapret_dir: "{{ zapret_dir | default('/opt/zapret2') }}"
+        xray_zapret2_nfqws2_bin: "{{ (zapret_dir | default('/opt/zapret2')) }}/nfq2/nfqws2"
+        xray_zapret2_nfqws2_args: "{{ (zapret_dir | default('/opt/zapret2')) }}/nfqws2.args"
+        zapret_hostlists_dir: "{{ (zapret_dir | default('/opt/zapret2')) }}/ipset"
+
+    - name: Deploy configs
+      ansible.builtin.include_role:
+        name: xray_zapret2
+        tasks_from: deploy_configs.yml

@@ -1,0 +1,11 @@
+---
+- name: "zapret2: restart service"
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Restart
+      ansible.builtin.include_role:
+        name: zapret2
+        tasks_from: restart.yml

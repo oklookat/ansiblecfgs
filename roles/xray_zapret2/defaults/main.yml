@@ -1,0 +1,56 @@
+---
+# =============================================================================
+# xray_zapret2 — combined Xray TPROXY + zapret2 (nfqws2 on direct-out only)
+# =============================================================================
+#
+# Paths: prefer values from xray / zapret2 roles (via export_vars + set_fact
+# in playbooks). Fallbacks below match typical OpenWrt install of those roles.
+
+# Paths
+xray_zapret2_xray_bin: "/usr/local/bin/xray"
+xray_zapret2_xray_config: "/etc/xray/config.json"
+xray_zapret2_zapret_dir: "/opt/zapret2"
+xray_zapret2_nfqws2_bin: "{{ xray_zapret2_zapret_dir }}/nfq2/nfqws2"
+
+# nfqws2 native options file (CLI format, read via @file)
+# IMPORTANT: file must NOT contain # comments — nfqws2 uses wordexp after
+# replacing newlines with spaces; # starts a shell comment and causes
+# "failed to split command line options from file".
+xray_zapret2_nfqws2_args: "{{ xray_zapret2_zapret_dir }}/nfqws2.args"
+xray_zapret2_nfqws2_args_template: "nfqws2.args.j2"
+
+# Init script destination on OpenWrt
+xray_zapret2_init_script: "/etc/init.d/xray"
+
+# Marks (must match Xray sockopt.mark in outbounds)
+xray_zapret2_direct_mark: 2          # Xray direct-out  → nfqws2
+xray_zapret2_proxy_mark: 3           # Xray proxy-out   → never queued
+xray_zapret2_tproxy_mark: 255        # 0xff — TPROXY mark
+xray_zapret2_desync_mark: "0x40000000"  # nfqws2 own packets
+
+xray_zapret2_tproxy_port: 3000
+xray_zapret2_tproxy_table: 100
+xray_zapret2_qnum: 200
+
+# FakeDNS pools (must match fakedns in Xray config)
+xray_zapret2_fake_v4: "198.19.0.0/16"
+xray_zapret2_fake_v6: "2001:2::/48"
+xray_zapret2_grace_secs: 120
+
+# LAN DHCP section name in /etc/config/dhcp
+xray_zapret2_lan_dhcp_section: "lan"
+xray_zapret2_lan_ipv6_ra: true
+
+# Whether to enable zapret2 (nfqws2) part
+xray_zapret2_zapret_enabled: true
+
+# nftables include path
+xray_zapret2_nft_file: "/etc/nftables.d/30-xray-tproxy.nft"
+xray_zapret2_state_dir: "/var/run/xray-tproxy"
+
+# Hostlists
+# zapret_hostlist_files:
+#   - /path/to/youtube.txt
+#   - /path/to/exclude.txt
+zapret_hostlists_dir: "/opt/zapret2/ipset"
+zapret_hostlists_sync: true

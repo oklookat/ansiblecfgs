@@ -1,0 +1,11 @@
+---
+- name: "zapret2: deploy / update configuration"
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Deploy config
+      ansible.builtin.include_role:
+        name: zapret2
+        tasks_from: deploy_config.yml
