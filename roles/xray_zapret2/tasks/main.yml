@@ -1,5 +1,0 @@
----
-# Entry point — use specific task files from playbooks
-- name: Placeholder
-  ansible.builtin.debug:
-    msg: "Use tasks from playbooks (install_openwrt.yml, deploy_init.yml, ...)"

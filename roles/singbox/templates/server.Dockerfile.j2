@@ -1,8 +1,8 @@
-FROM alpine:3.24.1
+FROM {{ singbox_base_image }}
 
-ARG SING_BOX_VERSION=1.15.0-alpha.6
-ARG TARGETARCH=amd64-musl
-ARG DOWNLOAD_LINK="https://github.com/SagerNet/sing-box/releases/download/v${SING_BOX_VERSION}/sing-box-${SING_BOX_VERSION}-linux-${TARGETARCH}.tar.gz"
+ARG SING_BOX_VERSION={{ singbox_version }}
+ARG TARGETARCH={{ singbox_arch }}
+ARG DOWNLOAD_LINK="{{ singbox_download_link }}"
 
 RUN set -eux; \
     apk add --no-cache --upgrade \

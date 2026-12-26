@@ -12,6 +12,11 @@ system_new_user_name: ""
 system_new_user_password: ""
 system_new_ssh_port: -1
 
+# Hard mask of all cloud-init units. Prefer false: keep cloud-init for
+# provider networking, but block it from overriding system playbook settings
+# (see tasks/ssh.yml "protect from cloud-init").
+system_disable_cloud_init: false
+
 # Network
 system_new_dns: "8.8.8.8 8.8.4.4 2001:4860:4860::8888 2001:4860:4860::8844"
 system_new_fallback_dns: "1.1.1.1 1.0.0.1 2606:4700:4700::1111 2606:4700:4700::1001"

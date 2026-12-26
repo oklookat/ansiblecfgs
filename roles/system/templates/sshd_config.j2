@@ -1,3 +1,8 @@
+# Managed by Ansible roles/system — do not add:
+#   Include /etc/ssh/sshd_config.d/*.conf
+# at the top. OpenSSH uses first-value-wins; an early Include would let
+# cloud-init (or other drop-ins) override Port / PermitRootLogin / AllowUsers.
+
 # SSH log verbosity level
 LogLevel INFO
 

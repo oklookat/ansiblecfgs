@@ -1,0 +1,50 @@
+---
+- name: Detect OpenWrt
+  ansible.builtin.raw: test -f /etc/openwrt_release && echo true || echo false
+  register: _openwrt_check
+  changed_when: false
+
+- name: Detect system architecture
+  ansible.builtin.raw: uname -m
+  register: _arch_check
+  changed_when: false
+
+- name: Detect libc
+  ansible.builtin.raw: |
+    if ls /lib/ld-musl-*.so.1 >/dev/null 2>&1; then
+      echo musl
+    elif ls /lib/ld-linux*.so* >/dev/null 2>&1; then
+      echo glibc
+    elif ls /lib/ld-uClibc*.so* >/dev/null 2>&1; then
+      echo uclibc
+    else
+      echo unknown
+    fi
+  register: _libc_check
+  changed_when: false
+
+- name: Set platform facts
+  ansible.builtin.set_fact:
+    is_openwrt: "{{ _openwrt_check.stdout | trim == 'true' }}"
+    system_arch_raw: "{{ _arch_check.stdout | trim }}"
+    system_libc: "{{ _libc_check.stdout | trim }}"
+
+- name: Normalize architecture
+  ansible.builtin.set_fact:
+    system_arch: >-
+      {{
+        {
+          'aarch64': 'arm64',
+          'armv7l': 'armv7',
+          'armv6l': 'armv6',
+          'x86_64': 'amd64',
+          'i386': '386',
+          'i486': '386',
+          'i586': '386',
+          'i686': '386'
+        }.get(system_arch_raw, system_arch_raw)
+      }}
+
+- name: Set platform target
+  ansible.builtin.set_fact:
+    system_target: "{{ system_arch }}-{{ system_libc }}"

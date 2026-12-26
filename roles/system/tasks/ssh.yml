@@ -52,28 +52,71 @@
         state: present
         key: "{{ lookup('file', system_ssh_public_key_path) }}"
 
-- name: Disable cloud-init
+- name: Protect settings from cloud-init overrides
   when: "'cloud-init' in ansible_facts.packages"
   block:
-    - name: Stop and disable service
-      ansible.builtin.systemd:
-        name: cloud-init
-        state: stopped
-        enabled: false
-      ignore_errors: true # ← если сервиса нет — просто пропускаем
-
-    - name: Find SSH override configs
+    # OpenSSH: first value wins. Ubuntu often Includes sshd_config.d first.
+    # Our template replaces sshd_config without Include, so drop-ins are ignored
+    # as long as they stay out of the main file. Still remove cloud-init drop-ins.
+    - name: Find cloud-init SSH drop-ins
       ansible.builtin.find:
         paths: /etc/ssh/sshd_config.d
         patterns: "*cloud-init*"
       register: cloud_init_ssh_overrides
 
-    - name: Remove SSH override configs
+    - name: Remove cloud-init SSH drop-ins
       ansible.builtin.file:
         path: "{{ item.path }}"
         state: absent
       loop: "{{ cloud_init_ssh_overrides.files }}"
       when: cloud_init_ssh_overrides.matched > 0
+
+    # Keep cloud-init running (network/hostname) but stop it managing SSH policy
+    - name: cloud-init cfg — do not manage sshd policy / host keys aggressively
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/99-ansible-system.cfg
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Managed by Ansible roles/system — playbook settings must win over cloud-init
+          # SSH daemon config is fully owned by roles/system (sshd_config template).
+          ssh_deletekeys: false
+          ssh_genkeytypes: []
+          disable_root: false
+          ssh_pwauth: false
+          # Do not rewrite /etc/ssh/sshd_config on later boots
+          ssh:
+            apply_keys_to_console: false
+
+    - name: Disable cloud-init SSH config snippets on disk (idempotent marker)
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/00-ansible-owns-sshd.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Managed by Ansible roles/system.
+          # Intentionally empty. Main config is /etc/ssh/sshd_config (no Include).
+          # If someone adds Include back to sshd_config, review drop-ins here.
+
+- name: Fully disable cloud-init (optional hard mask)
+  when:
+    - system_disable_cloud_init | default(false) | bool
+    - "'cloud-init' in ansible_facts.packages"
+  block:
+    - name: Stop and mask cloud-init related services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+        masked: true
+      loop:
+        - cloud-init
+        - cloud-init-local
+        - cloud-config
+        - cloud-final
+      failed_when: false
 
 - name: Apply main sshd_config template
   ansible.builtin.template:

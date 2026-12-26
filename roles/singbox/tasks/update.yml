@@ -1,7 +1,7 @@
 ---
-- name: Copy sing-box Dockerfile
-  ansible.builtin.copy:
-    src: sing-box.Dockerfile
+- name: Render sing-box Dockerfile
+  ansible.builtin.template:
+    src: server.Dockerfile.j2
     dest: "{{ singbox_image }}"
     mode: "0644"
 

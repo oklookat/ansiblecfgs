@@ -1,0 +1,89 @@
+---
+- name: Detect system platform
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Detect OpenWrt
+      ansible.builtin.raw: |
+        if [ -f /etc/openwrt_release ]; then
+          echo true
+        else
+          echo false
+        fi
+      register: _openwrt_check
+      changed_when: false
+
+    - name: Detect system architecture
+      ansible.builtin.raw: uname -m
+      register: _arch_check
+      changed_when: false
+
+    - name: Detect libc
+      ansible.builtin.raw: |
+        ldd_output="$(ldd --version 2>&1 || true)"
+
+        case "$ldd_output" in
+          *musl*)
+            echo musl
+            ;;
+          *GLIBC*|*"GNU libc"*)
+            echo glibc
+            ;;
+          *uClibc*|*uclibc*)
+            echo uclibc
+            ;;
+          *)
+            if ls /lib/ld-musl-*.so.1 /lib64/ld-musl-*.so.1 \
+              /usr/lib/ld-musl-*.so.1 >/dev/null 2>&1; then
+              echo musl
+            elif ls /lib/ld-linux*.so* /lib64/ld-linux*.so* \
+              /usr/lib/ld-linux*.so* >/dev/null 2>&1; then
+              echo glibc
+            elif ls /lib/ld-uClibc*.so* /lib64/ld-uClibc*.so* \
+              /usr/lib/ld-uClibc*.so* >/dev/null 2>&1; then
+              echo uclibc
+            else
+              echo unknown
+            fi
+            ;;
+        esac
+      register: _libc_check
+      changed_when: false
+
+    - name: Set raw platform facts
+      ansible.builtin.set_fact:
+        is_openwrt: "{{ _openwrt_check.stdout | trim == 'true' }}"
+        system_arch_raw: "{{ _arch_check.stdout | trim }}"
+        system_libc: "{{ _libc_check.stdout | trim }}"
+
+    - name: Normalize architecture
+      ansible.builtin.set_fact:
+        system_arch: >-
+          {{
+            {
+              'aarch64': 'arm64',
+              'armv7l': 'armv7',
+              'armv7': 'armv7',
+              'armv6l': 'armv6',
+              'armv6': 'armv6',
+              'x86_64': 'amd64',
+              'i386': '386',
+              'i486': '386',
+              'i586': '386',
+              'i686': '386'
+            }.get(system_arch_raw, system_arch_raw)
+          }}
+
+    - name: Set platform target
+      ansible.builtin.set_fact:
+        system_target: "{{ system_arch }}-{{ system_libc }}"
+
+    - name: Display detected platform
+      ansible.builtin.debug:
+        msg:
+          - "OpenWrt: {{ is_openwrt }}"
+          - "Raw architecture: {{ system_arch_raw }}"
+          - "Architecture: {{ system_arch }}"
+          - "libc: {{ system_libc }}"
+          - "Target: {{ system_target }}"

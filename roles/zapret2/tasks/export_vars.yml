@@ -1,9 +1,0 @@
----
-- name: Export zapret2 facts (for playbook overrides)
-  ansible.builtin.set_fact:
-    zapret_dir: "{{ zapret_dir }}"
-    zapret_config: "{{ zapret_config }}"
-    zapret_install_openwrt: "{{ zapret_install_openwrt }}"
-  delegate_to: localhost
-  become: false
-  run_once: true

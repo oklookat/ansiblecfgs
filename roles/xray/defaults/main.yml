@@ -56,3 +56,6 @@ xray_install_openwrt:
 
   location_config: "/etc/xray"
   location_confdir: ""
+
+# empty = bridge network; "host" = network_mode host (tproxy cascade)
+xray_network_mode: ""

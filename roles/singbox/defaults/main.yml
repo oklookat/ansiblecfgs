@@ -38,21 +38,29 @@ singbox_memory: "512m"
 singbox_memory_reservation: "64m"
 singbox_cpus: "1.0"
 
-# download_locally
+# Binary / image build
+# ${SING_BOX_VERSION} and ${TARGETARCH} are expanded by Docker at build time
 singbox_version: "1.14.0"
 singbox_arch: "amd64-musl"
+singbox_base_image: "alpine:3.24.1"
+singbox_download_link: "https://github.com/SagerNet/sing-box/releases/download/v${SING_BOX_VERSION}/sing-box-${SING_BOX_VERSION}-linux-${TARGETARCH}.tar.gz"
+
+# download_locally
 singbox_local_image: "local/sing-box-downloader:latest"
 singbox_local_bin: "./downloaded/sing-box"
+upx_input: "{{ singbox_local_bin }}"
+based: "{{ playbook_dir }}/temp"
+upx_output: "{{ based }}/sing-box.upx"
 
 # deploy_config
 singbox_openwrt: false
 
 # install_openwrt
 singbox_install_openwrt:
-  local_temp: "./temp"
+  local_temp: "{{ based }}"
   workdir: "/usr/share/sing-box"
   bin: "/usr/local/bin/sing-box"
-  local_bin: ""
+  local_bin: "{{ upx_output }}"
   config: "/etc/sing-box/config.json"
   local_config: "{{ singbox_install_openwrt.local_temp }}/config.json"
   uci: "/etc/config/sing-box"

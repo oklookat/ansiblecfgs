@@ -20,8 +20,3 @@
 - name: Reload sysctl
   ansible.builtin.command: sysctl --system
   changed_when: false
-
-- name: Restart systemd-journald
-  ansible.builtin.service:
-    name: systemd-journald
-    state: restarted

@@ -1,8 +1,25 @@
 ---
+- ansible.builtin.import_playbook: ../system/detect.yml
+
 - name: "singbox: install"
   hosts: all
   become: true
-  gather_facts: true
+  gather_facts: false
+
+  pre_tasks:
+    - name: Gather facts on non-OpenWrt
+      ansible.builtin.setup:
+      when: not (is_openwrt | default(false) | bool)
+
+    # openwrt only, cuz we dont know arch of router
+    # but in server we use docker alpine (musl),
+    # so we dont need set arch fact for server, it already
+    # defined in sing-box role defaults
+    - name: Set sing-box architecture
+      when: (is_openwrt | default(false) | bool)
+      ansible.builtin.set_fact:
+        singbox_arch: "{{ system_target }}"
+
   tasks:
     - name: Install sing-box
       ansible.builtin.include_role:

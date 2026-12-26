@@ -1,4 +1,0 @@
----
-- name: restart xray_zapret2
-  ansible.builtin.raw: "{{ xray_zapret2_init_script }} restart"
-  listen: "restart xray_zapret2"

@@ -1,14 +1,14 @@
-FROM alpine:3.24.1
+FROM {{ singbox_base_image }}
 
-ARG SING_BOX_VERSION=1.14.0
-ARG TARGETARCH=arm64-musl
+ARG SING_BOX_VERSION={{ singbox_version }}
+ARG TARGETARCH={{ singbox_arch }}
 
 # caching
 RUN apk add --no-cache --upgrade ca-certificates curl tar
 
 # dont caching
 ARG CACHE_BUST
-ARG DOWNLOAD_LINK="https://github.com/SagerNet/sing-box/releases/download/v${SING_BOX_VERSION}/sing-box-${SING_BOX_VERSION}-linux-${TARGETARCH}.tar.gz"
+ARG DOWNLOAD_LINK="{{ singbox_download_link }}"
 
 RUN set -eux; \
     echo "Cache bust: ${CACHE_BUST}"; \

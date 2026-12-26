@@ -1,4 +1,7 @@
 ---
+# Noninteractive package upgrade (Ubuntu/Debian).
+# Avoids prompts: keyboard-configuration, needrestart, conffile questions, etc.
+
 - name: Update package manager mirror
   ansible.builtin.replace:
     path: /etc/apt/sources.list.d/ubuntu.sources
@@ -9,19 +12,88 @@
     - system_new_pkg_mirror | trim | length > 0
     - ansible_facts['distribution'] == "Ubuntu"
 
-- name: Update apt cache
-  apt:
+- name: Ensure debconf-utils is present
+  ansible.builtin.apt:
+    name: debconf-utils
+    state: present
     update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
 
-- name: Upgrade all packages
-  apt:
+- name: Preseed keyboard-configuration / console-setup / tzdata
+  ansible.builtin.shell: |
+    set -e
+    debconf-set-selections <<'SELECTIONS'
+    keyboard-configuration keyboard-configuration/layoutcode string us
+    keyboard-configuration keyboard-configuration/layout select English (US)
+    keyboard-configuration keyboard-configuration/variant select
+    keyboard-configuration keyboard-configuration/modelcode string pc105
+    keyboard-configuration keyboard-configuration/model select Generic 105-key PC
+    console-setup console-setup/charmap47 select UTF-8
+    console-setup console-setup/codeset47 select Guess optimal character set
+    tzdata tzdata/Areas select Etc
+    tzdata tzdata/Zones/Etc select UTC
+    SELECTIONS
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Apt conf — force keep old conffiles
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/99ansible-noninteractive
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      Dpkg::Options {
+         "--force-confdef";
+         "--force-confold";
+      };
+      APT::Get::Assume-Yes "true";
+
+- name: needrestart — auto restart, no kernel hints prompt
+  ansible.builtin.copy:
+    dest: /etc/needrestart/conf.d/50-ansible.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Managed by Ansible (roles/system)
+      $nrconf{restart} = 'a';
+      $nrconf{kernelhints} = -1;
+      $nrconf{ucodehints} = 0;
+  failed_when: false
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    lock_timeout: 300
+  environment: &apt_env
+    DEBIAN_FRONTEND: noninteractive
+    NEEDRESTART_MODE: a
+    NEEDRESTART_SUSPEND: "1"
+    UCF_FORCE_CONFFOLD: "1"
+
+- name: Upgrade all packages (dist)
+  ansible.builtin.apt:
     upgrade: dist
+    lock_timeout: 300
+    dpkg_options: force-confdef,force-confold
   register: apt_upgrade
   until: apt_upgrade is succeeded
   retries: 10
   delay: 15
+  environment: *apt_env
+
+# New kernel without a matching initramfs → initrd can sit on "Expecting device"
+- name: Refresh initramfs after upgrade
+  ansible.builtin.command: update-initramfs -u -k all
+  when: apt_upgrade.changed | default(false)
+  register: initramfs_refresh
+  failed_when: false
+  changed_when: initramfs_refresh.rc == 0
 
 - name: Mark reboot required if any package was upgraded
-  set_fact:
+  ansible.builtin.set_fact:
     system_reboot_required: true
   when: apt_upgrade.changed | default(false)

@@ -5,6 +5,12 @@ services:
     image: xray:latest
     container_name: {{ xray_container_name }}
     restart: unless-stopped
+{% if xray_network_mode | default('') == 'host' %}
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+{% else %}
 {% if xray_expose_ports is defined and xray_expose_ports %}
     ports:
 {% for port in xray_expose_ports %}
@@ -13,14 +19,17 @@ services:
 {% endif %}
     networks:
       - "{{ xray_network }}"
+{% endif %}
     volumes:
       - {{ xray_config }}:/etc/xray/config.json:ro
 {% if xray_certificates is defined and xray_certificates %}
       - {{ xray_certificates }}:/usr/local/share/xray/certificates
 {% endif %}
+{% if xray_network_mode | default('') != 'host' %}
 
 networks:
   {{ xray_network }}:
     name: {{ xray_network }}
     driver: bridge
     enable_ipv6: true
+{% endif %}
